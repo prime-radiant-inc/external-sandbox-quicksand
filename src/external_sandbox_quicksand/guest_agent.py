@@ -289,9 +289,35 @@ def has_ipv4_address():
     return False
 
 
+def configure_proxy_interface():
+    """Assign QEMU's SLIRP guest address to the restricted proxy NIC if unconfigured.
+
+    Quicksand 0.14+ passes ``quicksand.net=none`` under ``NetworkMode.NONE``, so
+    quicksand-init skips DHCP/static interface setup on the extra guestfwd NIC.
+    """
+    import fcntl
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for _, name in socket.if_nameindex():
+            if name == "lo":
+                continue
+            ifname = name.encode()[:15]
+            addr = struct.pack("16sH2s4s8s", ifname, socket.AF_INET, b"\x00\x00", socket.inet_aton("10.0.2.15"), b"\x00" * 8)
+            mask = struct.pack("16sH2s4s8s", ifname, socket.AF_INET, b"\x00\x00", socket.inet_aton("255.255.255.0"), b"\x00" * 8)
+            with contextlib.suppress(OSError):
+                fcntl.ioctl(sock.fileno(), 0x8916, addr)  # SIOCSIFADDR
+                fcntl.ioctl(sock.fileno(), 0x891C, mask)  # SIOCSIFNETMASK
+                flags = struct.unpack("16sH", fcntl.ioctl(sock.fileno(), 0x8913, struct.pack("16sH", ifname, 0)))[1]
+                fcntl.ioctl(sock.fileno(), 0x8914, struct.pack("16sH", ifname, flags | 0x1 | 0x40))  # IFF_UP | IFF_RUNNING
+                return True
+    return False
+
+
 async def wait_for_network(timeout):
     deadline = time.monotonic() + timeout
     while not has_ipv4_address():
+        configure_proxy_interface()
+        if has_ipv4_address():
+            return
         if time.monotonic() > deadline:
             raise RuntimeError("Guest network interface did not receive an address")
         await asyncio.sleep(0.2)

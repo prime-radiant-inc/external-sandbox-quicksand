@@ -25,7 +25,7 @@ def test_identity_tracks_quicksand_image_and_packages():
 
 
 async def test_cached_alpine_save_is_reused_without_booting(tmp_path, monkeypatch):
-    identity = {"distribution": "3.23", "arch": "arm64", "packages": ["bash", "python3"], "schema": 1}
+    identity = {"base": "alpine", "distribution": "3.23", "arch": "arm64", "packages": ["bash", "python3"], "schema": 2}
     monkeypatch.setattr(images, "alpine_identity", lambda packages: identity)
     prepared = []
 
@@ -42,6 +42,44 @@ async def test_cached_alpine_save_is_reused_without_booting(tmp_path, monkeypatc
     assert first.label == "alpine-3.23+bash,python3"
 
 
+async def test_cached_ubuntu_save_is_reused_without_booting(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    identity = {"base": "ubuntu", "distribution": "24.04", "arch": "arm64", "packages": ["python3"], "schema": 2}
+    monkeypatch.setattr(images, "version", lambda name: "0.11.1")
+    monkeypatch.setattr(images, "host_image_arch", lambda: "arm64")
+    fake_ubuntu = SimpleNamespace(image=SimpleNamespace(resolve=lambda arch, allow_auto_install=False: None))
+    monkeypatch.setitem(sys.modules, "quicksand_ubuntu", fake_ubuntu)
+    monkeypatch.setattr(images, "ubuntu_identity", lambda: identity)
+    prepared = []
+
+    async def prepare(found, target, accel):
+        prepared.append(target)
+        target.mkdir(parents=True)
+        (target / images.METADATA).write_text(json.dumps(found))
+
+    monkeypatch.setattr(images, "prepare_ubuntu", prepare)
+    first = await images.resolve_image("ubuntu", None, tmp_path)
+    second = await images.resolve_image("ubuntu", None, tmp_path)
+    assert first == second and len(prepared) == 1
+    assert first.reference.startswith(str(tmp_path / "images" / "ubuntu-24.04-arm64-"))
+    assert first.label == "ubuntu-24.04+python3"
+
+
+def test_read_image_digest_prefers_manifest_over_legacy_buildhash(tmp_path):
+    base = tmp_path / "image.qcow2"
+    base.write_bytes(b"")
+    (tmp_path / "image.qcow2.buildhash").write_text("legacy-hash\n")
+    assert images._read_image_digest(base, "arm64") == "legacy-hash"
+
+    (tmp_path / "manifest-arm64.json").write_text(json.dumps({"image_sha256": "arch-hash"}))
+    assert images._read_image_digest(base, "arm64") == "arch-hash"
+
+    (tmp_path / "manifest.json").write_text(json.dumps({"image_sha256": "manifest-hash"}))
+    assert images._read_image_digest(base, "arm64") == "manifest-hash"
+
+
 async def test_ubuntu_is_optional_and_takes_no_packages(monkeypatch):
     with pytest.raises(ValueError, match="only to the prepared Alpine"):
         await images.resolve_image("ubuntu", "git")
@@ -50,7 +88,7 @@ async def test_ubuntu_is_optional_and_takes_no_packages(monkeypatch):
         raise PackageNotFoundError(name)
 
     monkeypatch.setattr(images, "version", missing)
-    with pytest.raises(ValueError, match="--group ubuntu"):
+    with pytest.raises(ValueError, match=r"external-sandbox-quicksand\[ubuntu\]"):
         await images.resolve_image("ubuntu")
 
 

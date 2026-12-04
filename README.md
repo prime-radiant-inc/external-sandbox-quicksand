@@ -29,11 +29,13 @@ uvx external-sandbox-quicksand --packages git,ripgrep,nodejs,npm,uv,jq
 
 `--packages` replaces the optional package list (`bash` and `python3` are always included) and prepares a separately cached image. The cache key covers the Quicksand Alpine build, architecture and package list, so a Quicksand upgrade prepares a fresh image. Each prepared image records its installed package versions in `external-sandbox-image.json`. Alpine package versions come from the 3.23 branch at preparation time. Set `--cache-dir` or `XDG_CACHE_HOME` to move the cache.
 
-**Ubuntu 24.04 (source checkout only).** Quicksand's Ubuntu image already includes Bash and Python 3.12. Its image wheel (about 300 MB) comes from Microsoft's Quicksand package index rather than PyPI, so it is not part of the published package. From a source checkout, the `ubuntu` dependency group installs it:
+**Ubuntu 24.04 (optional `[ubuntu]` extra).** Since Quicksand 0.15.0, `quicksand-ubuntu` shares `quicksand-kernel` and fits directly on PyPI (~34 MB) without a custom package index. Because the base image omits Python, the first run installs `python3` from Ubuntu's APT repositories through the allow-listed proxy and caches the prepared save under `~/.cache/external-sandbox-quicksand/images/`:
 
 ```sh
-uv run --group ubuntu external-sandbox-quicksand --image ubuntu
+uvx 'external-sandbox-quicksand[ubuntu]' --image ubuntu
 ```
+
+From a source checkout, install the extra with `uv run --extra ubuntu external-sandbox-quicksand --image ubuntu`.
 
 `--image` also accepts a Quicksand save directory, provided it has `/bin/bash` and `python3`.
 
