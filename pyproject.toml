@@ -27,12 +27,18 @@ dependencies = [
     "h11>=0.16,<1",
     # Quicksand's guest agent, virtio-serial bus and 9p mount arguments are
     # relied upon directly, so the VM harness and images are pinned exactly.
-    "quick-sandbox==0.12.0",
-    "quicksand-core==0.13.0",
-    "quicksand-qemu==0.5.12",
-    "quicksand-alpine==0.10.0",
+    "quick-sandbox==0.15.0",
+    "quicksand-core==0.16.0",
+    "quicksand-kernel==0.1.1",
+    "quicksand-qemu==0.5.13",
+    "quicksand-alpine==0.11.1",
     "truststore>=0.10,<1",
 ]
+
+[project.optional-dependencies]
+# Since Quicksand 0.15.0, quicksand-ubuntu shares quicksand-kernel and fits
+# directly on PyPI (~34 MiB) without a custom package index.
+ubuntu = ["quicksand-ubuntu==0.11.1"]
 
 [project.urls]
 Homepage = "https://github.com/prime-radiant-inc/external-sandbox-quicksand"
@@ -42,9 +48,6 @@ Changelog = "https://github.com/prime-radiant-inc/external-sandbox-quicksand/rel
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=1", "websockets>=15", "ruff>=0.12"]
-# The Ubuntu image wheel comes from Microsoft's Quicksand index, not PyPI, so
-# it is a source-checkout dependency group rather than a published extra.
-ubuntu = ["quicksand-ubuntu==0.10.0"]
 
 [project.scripts]
 external-sandbox-quicksand = "external_sandbox_quicksand.cli:main"
@@ -52,16 +55,6 @@ external-sandbox-quicksand = "external_sandbox_quicksand.cli:main"
 [build-system]
 requires = ["uv_build>=0.12.9,<0.13.0"]
 build-backend = "uv_build"
-
-[[tool.uv.index]]
-# Microsoft's Quicksand index serves the platform wheels that contain VM images.
-# PyPI's quicksand-ubuntu wheel is an image-less stub.
-name = "quicksand"
-url = "https://microsoft.github.io/quicksand/simple/"
-explicit = true
-
-[tool.uv.sources]
-quicksand-ubuntu = { index = "quicksand" }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
