@@ -37,6 +37,13 @@ uvx 'external-sandbox-quicksand[ubuntu]' --image ubuntu
 
 From a source checkout, install the extra with `uv run --extra ubuntu external-sandbox-quicksand --image ubuntu`.
 
+**OCI and PyPI images.** Quicksand 0.15.0+ can pull OCI registry images directly without a local Docker daemon — using schemeless refs (`python:3.12-slim`, `ghcr.io/org/app:v1`) or explicit `oci://` / `docker://` / `pypi://` schemes — and boot them with its bundled kernel, provided the image contains `/bin/bash` and `python3`:
+
+```sh
+uvx external-sandbox-quicksand --image python:3.12-slim
+uvx external-sandbox-quicksand --image oci://ghcr.io/org/dev-sandbox:latest
+```
+
 `--image` also accepts a Quicksand save directory, provided it has `/bin/bash` and `python3`.
 
 ## How it works

@@ -137,7 +137,10 @@ async def resolve_image(name="alpine", packages=None, cache_dir=None, accel="aut
                 "run `uvx 'external-sandbox-quicksand[ubuntu]' --image ubuntu`"
             ) from None
         return await ensure_ubuntu(cache_root(cache_dir), accel)
-    # Another Quicksand image name or save directory. It must provide bash and python3.
+    if name.startswith(("docker://", "oci://", "pypi://")):
+        return GuestImage(name, name)
+    # Another Quicksand image name, schemeless OCI ref (e.g. python:3.12-slim), or save directory.
+    # It must provide /bin/bash and python3.
     path = Path(name).expanduser()
     return GuestImage(str(path.absolute()) if path.exists() else name, name)
 

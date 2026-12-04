@@ -92,6 +92,13 @@ async def test_ubuntu_is_optional_and_takes_no_packages(monkeypatch):
         await images.resolve_image("ubuntu")
 
 
+async def test_oci_and_pypi_image_refs_pass_through_and_reject_packages():
+    for ref in ("python:3.12-slim", "docker://python:3.12-slim", "oci://ghcr.io/org/app:v1", "pypi://quicksand-ubuntu"):
+        assert await images.resolve_image(ref) == images.GuestImage(ref, ref)
+        with pytest.raises(ValueError, match="only to the prepared Alpine"):
+            await images.resolve_image(ref, "git")
+
+
 async def test_other_images_pass_through(tmp_path):
     assert (await images.resolve_image("my-save")).reference == "my-save"
     save = tmp_path / "save"
